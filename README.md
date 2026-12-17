@@ -17,6 +17,21 @@
   <img src="https://img.shields.io/badge/PWA-Installable-141414?style=flat-square" alt="PWA" />
 </p>
 
+<p align="center">
+  <img src="./docs/screenshots/dashboard-dark.png" alt="TackiPad Workspace Dashboard (Dark Mode)" width="100%" />
+</p>
+
+## ตัวอย่างหน้าจอ / Screenshots
+
+| มุมมองแมสนารี + แชทเรียลไทม์ (Dark Mode) | มุมมองคอลัมน์ Kanban (Light Mode) |
+| :---: | :---: |
+| <img src="./docs/screenshots/board-masonry-chat.png" alt="Masonry View and Real-Time Board Chat" width="100%" /> | <img src="./docs/screenshots/board-kanban-light.png" alt="Kanban Columns View in Light Mode" width="100%" /> |
+
+<p align="center">
+  <strong>กระดานวาดรูปเรียลไทม์ / Collaborative Vector Whiteboard</strong><br /><br />
+  <img src="./docs/screenshots/board-whiteboard.png" alt="Collaborative Vector Whiteboard" width="100%" />
+</p>
+
 ---
 
 ## ภาษาไทย
