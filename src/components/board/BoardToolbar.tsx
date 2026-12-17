@@ -11,8 +11,6 @@ import {
   ChevronLeft,
   Code2,
   Columns3,
-  CopyPlus,
-  FileDown,
   GripHorizontal,
   GripVertical,
   Image as ImageIcon,
@@ -21,7 +19,6 @@ import {
   ListOrdered,
   MessageCircle,
   Milestone,
-  MoreHorizontal,
   PanelBottom,
   PanelBottomClose,
   PanelBottomOpen,
@@ -161,7 +158,6 @@ interface BoardToolbarProps {
   onToggleChat?: () => void;
   onShare: () => void;
   onSettings: () => void;
-  onOpenDuplicateExport?: (tab: 'duplicate' | 'export') => void;
   position?: ToolbarPosition;
   canDock?: boolean;
   compactVertical?: boolean;
@@ -197,7 +193,6 @@ export const BoardToolbar: React.FC<BoardToolbarProps> = ({
   onToggleChat,
   onShare,
   onSettings,
-  onOpenDuplicateExport,
   position = 'top',
   canDock = false,
   compactVertical = false,
@@ -698,71 +693,6 @@ export const BoardToolbar: React.FC<BoardToolbarProps> = ({
     );
   };
 
-  const renderMoreActions = (btnSizeClass: string, iconSizeClass = 'w-4 h-4') => {
-    if (!onOpenDuplicateExport) return null;
-    return (
-      <Popover
-        side={tipSide}
-        align={position === 'left' ? 'left' : 'right'}
-        panelClassName="w-[228px] p-1.5"
-        trigger={({ toggle, open }) => (
-          <Tooltip label="ทำสำเนา / ส่งออกกระดาน" side={tipSide} disabled={open}>
-            <button
-              type="button"
-              onClick={toggle}
-              aria-label="ทำสำเนาหรือส่งออกกระดาน"
-              aria-expanded={open}
-              className={`${btnSizeClass} shrink-0 rounded-xl btn-3d btn-3d-light flex items-center justify-center transition-colors ${
-                open ? 'text-ink' : 'text-muted hover:text-ink'
-              }`}
-            >
-              <MoreHorizontal className={iconSizeClass} />
-            </button>
-          </Tooltip>
-        )}
-      >
-        {(close) => (
-          <div className="space-y-0.5 select-none">
-            {profile && (
-              <button
-                type="button"
-                onClick={() => {
-                  close();
-                  onOpenDuplicateExport('duplicate');
-                }}
-                className="w-full px-2.5 py-2 rounded-xl text-left text-xs font-medium text-ink hover:bg-elevated flex items-center gap-2.5 transition-colors"
-              >
-                <CopyPlus className="w-4 h-4 text-muted shrink-0" />
-                <div className="min-w-0">
-                  <div className="font-semibold leading-tight">ทำสำเนากระดาน</div>
-                  <div className="text-[10.5px] text-muted mt-0.5 leading-tight">
-                    คัดลอกโครงสร้างหรือพร้อมเนื้อหา
-                  </div>
-                </div>
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => {
-                close();
-                onOpenDuplicateExport('export');
-              }}
-              className="w-full px-2.5 py-2 rounded-xl text-left text-xs font-medium text-ink hover:bg-elevated flex items-center gap-2.5 transition-colors"
-            >
-              <FileDown className="w-4 h-4 text-muted shrink-0" />
-              <div className="min-w-0">
-                <div className="font-semibold leading-tight">ส่งออก / พิมพ์ PDF</div>
-                <div className="text-[10.5px] text-muted mt-0.5 leading-tight">
-                  Markdown (.md) หรือสรุปอ่านสอบ
-                </div>
-              </div>
-            </button>
-          </div>
-        )}
-      </Popover>
-    );
-  };
-
   /* ==================== VERTICAL MODE: LEFT / RIGHT ==================== */
   if (isVertical) {
     const padClass = isTabletScale
@@ -985,8 +915,6 @@ export const BoardToolbar: React.FC<BoardToolbarProps> = ({
                   <Share2 className="w-[15px] h-[15px]" />
                 </button>
               </Tooltip>
-
-              {renderMoreActions('w-9 h-9', 'w-[15px] h-[15px]')}
 
               {(canManageSettings ?? isOwner) && (
                 <Tooltip label="ตั้งค่าบอร์ด" side={tipSide}>
@@ -1240,7 +1168,6 @@ export const BoardToolbar: React.FC<BoardToolbarProps> = ({
                 >
                   <span>แชร์บอร์ด</span>
                 </Button>
-                {renderMoreActions('w-10 h-10')}
                 {(canManageSettings ?? isOwner) && (
                   <Tooltip label="ตั้งค่าบอร์ด" side={tipSide}>
                     <button
@@ -1537,9 +1464,6 @@ export const BoardToolbar: React.FC<BoardToolbarProps> = ({
           </Button>
         </Tooltip>
 
-        {/* Duplicate / Export Menu */}
-        {renderMoreActions('w-9 h-9 xl:w-10 xl:h-10')}
-
         {/* Settings Button */}
         {(canManageSettings ?? isOwner) && (
           <Tooltip label="ตั้งค่าบอร์ด" side={tipSide}>
@@ -1824,8 +1748,6 @@ export const BoardToolbar: React.FC<BoardToolbarProps> = ({
                       <Share2 className="w-4 h-4" />
                     </button>
                   </Tooltip>
-
-                  {renderMoreActions('w-8 h-8 lg:w-9 lg:h-9')}
 
                   {(canManageSettings ?? isOwner) && (
                     <Tooltip label="ตั้งค่าบอร์ด" side={tipSide}>

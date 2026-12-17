@@ -1782,7 +1782,6 @@ export const BoardWorkspacePage: React.FC = () => {
           onToggleChat={() => setChatOpen((prev) => !prev)}
           onShare={() => setShareOpen(true)}
           onSettings={() => setSettingsOpen(true)}
-          onOpenDuplicateExport={openDuplicateExport}
           position={effectiveToolbarPos}
           canDock={canDockToolbar}
           compactVertical={compactVerticalToolbar}
