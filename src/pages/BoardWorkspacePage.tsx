@@ -41,6 +41,8 @@ import {
 import { useBoardWorkspace } from '../hooks/useBoardWorkspace';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import {
+  BoardPostSortOrder,
+  BoardPostTypeFilter,
   BoardToolbar,
   Crumb,
   HORIZONTAL_TOOLBAR_COMPACT_OUTER,
@@ -335,6 +337,8 @@ export const BoardWorkspacePage: React.FC = () => {
   const allowReactions = board ? board.allowReactions !== false : true;
 
   const [postSearch, setPostSearch] = useState('');
+  const [postSort, setPostSort] = useState<BoardPostSortOrder>('default');
+  const [postTypeFilters, setPostTypeFilters] = useState<BoardPostTypeFilter[]>([]);
   const [drafts, setDrafts] = useState<PostDraft[]>([]);
   const draftsRef = useRef<PostDraft[]>(drafts);
   draftsRef.current = drafts;
@@ -610,6 +614,8 @@ export const BoardWorkspacePage: React.FC = () => {
     draftCounterRef.current = 0;
     setChatOpen(false);
     setChatMessages([]);
+    setPostSort('default');
+    setPostTypeFilters([]);
     if (!boardId) {
       setLastReadChatAt(0);
       return;
@@ -988,19 +994,75 @@ export const BoardWorkspacePage: React.FC = () => {
     [visiblePosts, activeView, isCalendarItem, isTimelineItem]
   );
 
-  const filteredPosts = useMemo(() => {
-    if (!postSearch.trim()) return scopePosts;
-    const q = postSearch.toLowerCase();
-    return scopePosts.filter(
-      (p) =>
-        p.title.toLowerCase().includes(q) ||
-        p.content.toLowerCase().includes(q) ||
-        (p.location || '').toLowerCase().includes(q) ||
-        (p.codeContent || '').toLowerCase().includes(q) ||
-        (p.codeLanguage || '').toLowerCase().includes(q) ||
-        p.authorName.toLowerCase().includes(q)
+  const postTypeCounts = useMemo(() => {
+    const counts: Record<BoardPostTypeFilter, number> = {
+      text: 0,
+      link: 0,
+      code: 0,
+      image: 0,
+      video: 0,
+      file: 0,
+    };
+    scopePosts.forEach((p) => {
+      if (p.type === 'text' || p.type === 'note') counts.text += 1;
+      else if (p.type === 'link') counts.link += 1;
+      else if (p.type === 'code') counts.code += 1;
+      else if (p.type === 'image') counts.image += 1;
+      else if (p.type === 'video') counts.video += 1;
+      else if (p.type === 'file') counts.file += 1;
+    });
+    return counts;
+  }, [scopePosts]);
+
+  const handleToggleTypeFilter = useCallback((type: BoardPostTypeFilter) => {
+    setPostTypeFilters((prev) =>
+      prev.includes(type) ? prev.filter((item) => item !== type) : [...prev, type]
     );
-  }, [scopePosts, postSearch]);
+  }, []);
+
+  const handleClearTypeFilters = useCallback(() => {
+    setPostTypeFilters([]);
+  }, []);
+
+  const handleResetFilters = useCallback(() => {
+    setPostSort('default');
+    setPostTypeFilters([]);
+  }, []);
+
+  const filteredPosts = useMemo(() => {
+    let list = scopePosts;
+    if (postTypeFilters.length > 0) {
+      const selected = new Set(postTypeFilters);
+      list = list.filter((p) => {
+        if (p.type === 'text' || p.type === 'note') return selected.has('text');
+        return selected.has(p.type as BoardPostTypeFilter);
+      });
+    }
+    if (postSearch.trim()) {
+      const q = postSearch.toLowerCase();
+      list = list.filter(
+        (p) =>
+          p.title.toLowerCase().includes(q) ||
+          p.content.toLowerCase().includes(q) ||
+          (p.location || '').toLowerCase().includes(q) ||
+          (p.codeContent || '').toLowerCase().includes(q) ||
+          (p.codeLanguage || '').toLowerCase().includes(q) ||
+          p.authorName.toLowerCase().includes(q)
+      );
+    }
+    if (postSort === 'newest') {
+      return [...list].sort((a, b) => b.createdAt - a.createdAt);
+    }
+    if (postSort === 'oldest') {
+      return [...list].sort((a, b) => a.createdAt - b.createdAt);
+    }
+    if (postSort === 'title') {
+      return [...list].sort((a, b) =>
+        (a.title || a.content || '').localeCompare(b.title || b.content || '', 'th')
+      );
+    }
+    return list;
+  }, [scopePosts, postSearch, postTypeFilters, postSort]);
 
   const detailPost = useMemo(
     () => visiblePosts.find((p) => p.id === detailPostId) || null,
@@ -1705,6 +1767,14 @@ export const BoardWorkspacePage: React.FC = () => {
           onView={handleLayoutChange}
           search={postSearch}
           onSearch={setPostSearch}
+          sortOrder={postSort}
+          onSortOrderChange={setPostSort}
+          typeFilters={postTypeFilters}
+          onToggleTypeFilter={handleToggleTypeFilter}
+          onClearTypeFilters={handleClearTypeFilters}
+          onResetFilters={handleResetFilters}
+          typeCounts={postTypeCounts}
+          totalScopePosts={scopePosts.length}
           isOwner={isOwner}
           canManageSettings={canManageSettings}
           chatOpen={chatOpen}
@@ -1914,16 +1984,33 @@ export const BoardWorkspacePage: React.FC = () => {
         activeView !== 'timeline' ? (
           <EmptyState
             icon={<Sparkles className="w-7 h-7" />}
-            title={postSearch ? 'ไม่พบโพสต์ที่ตรงกับคำค้นหา' : 'กระดานนี้พร้อมสำหรับไอเดียของคุณแล้ว'}
+            title={
+              postSearch || postTypeFilters.length > 0
+                ? 'ไม่พบโพสต์ที่ตรงกับตัวกรองหรือคำค้นหา'
+                : 'กระดานนี้พร้อมสำหรับไอเดียของคุณแล้ว'
+            }
             description={
-              postSearch
-                ? 'ลองล้างตัวกรองการค้นหาของคุณ'
+              postSearch || postTypeFilters.length > 0
+                ? 'ลองล้างตัวกรองประเภทโพสต์หรือคำค้นหาของคุณ'
                 : canEdit
                 ? 'เริ่มต้นเพิ่มโน้ตข้อความ รูปภาพ วิดีโอ ลิงก์ หรือไฟล์เอกสารแรกได้เลย'
                 : 'ยังไม่มีโพสต์ที่เผยแพร่บนกระดานนี้'
             }
-            actionLabel={canEdit && !postSearch ? 'เพิ่มโพสต์แรก' : undefined}
-            onAction={() => openNewDraft()}
+            actionLabel={
+              postSearch || postTypeFilters.length > 0
+                ? 'ล้างตัวกรองทั้งหมด'
+                : canEdit
+                ? 'เพิ่มโพสต์แรก'
+                : undefined
+            }
+            onAction={() => {
+              if (postSearch || postTypeFilters.length > 0) {
+                setPostSearch('');
+                handleResetFilters();
+              } else {
+                openNewDraft();
+              }
+            }}
           />
         ) : activeView === 'whiteboard' ? (
           <Suspense fallback={<BoardViewFallback />}>
@@ -1990,6 +2077,7 @@ export const BoardWorkspacePage: React.FC = () => {
               canManageMilestones={canEdit}
               allowComments={allowComments}
               allowReactions={allowReactions}
+              preserveOrder={postSort !== 'default'}
               searchQuery={postSearch}
               boardTint={activeBg?.tint}
               boardTintIntensity={activeBg?.tintIntensity}

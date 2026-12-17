@@ -52,6 +52,7 @@ interface TimelineLayoutProps {
   canManageMilestones: boolean;
   allowComments?: boolean;
   allowReactions?: boolean;
+  preserveOrder?: boolean;
   searchQuery?: string;
   boardTint?: string;
   boardTintIntensity?: number;
@@ -130,6 +131,7 @@ export const TimelineLayout: React.FC<TimelineLayoutProps> = ({
   canManageMilestones,
   allowComments = true,
   allowReactions = true,
+  preserveOrder = false,
   searchQuery = '',
   boardTint = 'default',
   boardTintIntensity = 0,
@@ -177,14 +179,16 @@ export const TimelineLayout: React.FC<TimelineLayoutProps> = ({
     sortedMilestones.forEach((m) => map.set(m.id, []));
     const orphans: Post[] = [];
 
-    const chronological = [...posts].sort((a, b) => {
-      const da = a.scheduledDate || '';
-      const db = b.scheduledDate || '';
-      if (da && db && da !== db) return da.localeCompare(db);
-      return a.createdAt - b.createdAt;
-    });
+    const orderedPosts = preserveOrder
+      ? posts
+      : [...posts].sort((a, b) => {
+          const da = a.scheduledDate || '';
+          const db = b.scheduledDate || '';
+          if (da && db && da !== db) return da.localeCompare(db);
+          return a.createdAt - b.createdAt;
+        });
 
-    for (const post of chronological) {
+    for (const post of orderedPosts) {
       if (post.milestoneId && validIds.has(post.milestoneId)) {
         map.get(post.milestoneId)?.push(post);
       } else if (sortedMilestones.length > 0) {
@@ -194,7 +198,7 @@ export const TimelineLayout: React.FC<TimelineLayoutProps> = ({
       }
     }
     return { notesByMilestone: map, orphanNotes: orphans };
-  }, [posts, sortedMilestones]);
+  }, [posts, sortedMilestones, preserveOrder]);
 
   // Milestone Create / Edit Modal state
   const [msModalOpen, setMsModalOpen] = useState(false);

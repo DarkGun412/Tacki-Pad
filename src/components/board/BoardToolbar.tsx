@@ -1,16 +1,24 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
+  AlignLeft,
+  ArrowDownAZ,
+  ArrowDownWideNarrow,
+  ArrowUpNarrowWide,
   Brush,
   CalendarDays,
   Check,
   ChevronLeft,
+  Code2,
   Columns3,
   CopyPlus,
   FileDown,
   GripHorizontal,
   GripVertical,
+  Image as ImageIcon,
   LayoutDashboard,
+  Link2,
+  ListOrdered,
   MessageCircle,
   Milestone,
   MoreHorizontal,
@@ -26,9 +34,12 @@ import {
   PanelTop,
   PanelTopClose,
   PanelTopOpen,
+  Paperclip,
   Search,
   Settings,
   Share2,
+  SlidersHorizontal,
+  Video,
   X,
 } from 'lucide-react';
 import { Board, BoardLayout } from '../../types';
@@ -50,6 +61,32 @@ import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { useAnimatedPresence } from '../../hooks/useAnimatedPresence';
 
 export type ToolbarPosition = 'top' | 'bottom' | 'left' | 'right';
+export type BoardPostSortOrder = 'default' | 'newest' | 'oldest' | 'title';
+export type BoardPostTypeFilter = 'text' | 'link' | 'code' | 'image' | 'video' | 'file';
+
+const SORT_OPTIONS: Array<{
+  id: BoardPostSortOrder;
+  label: string;
+  icon: React.FC<{ className?: string }>;
+}> = [
+  { id: 'default', label: 'ค่าเริ่มต้น', icon: ListOrdered },
+  { id: 'newest', label: 'ใหม่ล่าสุด', icon: ArrowDownWideNarrow },
+  { id: 'oldest', label: 'เก่าสุดก่อน', icon: ArrowUpNarrowWide },
+  { id: 'title', label: 'ชื่อ ก-ฮ', icon: ArrowDownAZ },
+];
+
+const POST_TYPE_FILTER_OPTIONS: Array<{
+  id: BoardPostTypeFilter;
+  label: string;
+  icon: React.FC<{ className?: string }>;
+}> = [
+  { id: 'text', label: 'ข้อความ', icon: AlignLeft },
+  { id: 'link', label: 'ลิงก์', icon: Link2 },
+  { id: 'code', label: 'โค้ด', icon: Code2 },
+  { id: 'image', label: 'รูปภาพ', icon: ImageIcon },
+  { id: 'video', label: 'วิดีโอ', icon: Video },
+  { id: 'file', label: 'ไฟล์', icon: Paperclip },
+];
 
 export const VERTICAL_TOOLBAR_COMPACT_WIDTH = 66;
 export const VERTICAL_TOOLBAR_EXPANDED_WIDTH = 264;
@@ -109,6 +146,14 @@ interface BoardToolbarProps {
   onView: (v: BoardLayout) => void;
   search: string;
   onSearch: (q: string) => void;
+  sortOrder?: BoardPostSortOrder;
+  onSortOrderChange?: (next: BoardPostSortOrder) => void;
+  typeFilters?: BoardPostTypeFilter[];
+  onToggleTypeFilter?: (type: BoardPostTypeFilter) => void;
+  onClearTypeFilters?: () => void;
+  onResetFilters?: () => void;
+  typeCounts?: Partial<Record<BoardPostTypeFilter, number>>;
+  totalScopePosts?: number;
   isOwner: boolean;
   canManageSettings?: boolean;
   chatOpen?: boolean;
@@ -137,6 +182,14 @@ export const BoardToolbar: React.FC<BoardToolbarProps> = ({
   onView,
   search,
   onSearch,
+  sortOrder = 'default',
+  onSortOrderChange,
+  typeFilters = [],
+  onToggleTypeFilter,
+  onClearTypeFilters,
+  onResetFilters,
+  typeCounts = {},
+  totalScopePosts = 0,
   isOwner,
   canManageSettings,
   chatOpen = false,
@@ -392,6 +445,259 @@ export const BoardToolbar: React.FC<BoardToolbarProps> = ({
     </div>
   );
 
+  const showFilterControl =
+    view !== 'whiteboard' && Boolean(onSortOrderChange || onToggleTypeFilter);
+  const hasActiveSort = sortOrder !== 'default';
+  const hasActiveTypeFilter = typeFilters.length > 0;
+  const hasActiveFilterOrSort = hasActiveSort || hasActiveTypeFilter;
+  const activeSortLabel =
+    SORT_OPTIONS.find((opt) => opt.id === sortOrder)?.label || 'ค่าเริ่มต้น';
+  const activeFilterTooltip = hasActiveFilterOrSort
+    ? [
+        hasActiveSort ? `เรียง: ${activeSortLabel}` : null,
+        hasActiveTypeFilter
+          ? `ประเภท: ${typeFilters
+              .map(
+                (t) =>
+                  POST_TYPE_FILTER_OPTIONS.find((opt) => opt.id === t)?.label || t
+              )
+              .join(', ')}`
+          : null,
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    : 'เรียงลำดับและกรองประเภทโพสต์';
+
+  const renderFilterPopover = (
+    variant:
+      | 'horizontal'
+      | 'horizontal-compact'
+      | 'mobile-compact'
+      | 'vertical-compact'
+      | 'vertical-expanded'
+  ) => {
+    if (!showFilterControl) return null;
+    const isFullVertical = variant === 'vertical-expanded';
+    const popSide: 'bottom' | 'top' | 'right' | 'left' =
+      variant === 'mobile-compact' ? 'bottom' : tipSide;
+    const popAlign: 'left' | 'right' = position === 'left' ? 'left' : 'right';
+
+    const iconBtnSize =
+      variant === 'horizontal'
+        ? 'w-9 h-9 xl:w-10 xl:h-10'
+        : variant === 'horizontal-compact'
+        ? 'w-8 h-8 lg:w-9 lg:h-9'
+        : variant === 'mobile-compact'
+        ? 'w-8 h-8'
+        : 'w-9 h-9';
+    const iconSize = variant === 'vertical-compact' ? 'w-[15px] h-[15px]' : 'w-4 h-4';
+
+    return (
+      <Popover
+        side={popSide}
+        align={popAlign}
+        className={isFullVertical ? 'w-full' : undefined}
+        panelClassName="w-[min(calc(100vw-24px),304px)] p-3.5"
+        trigger={({ toggle, open }) =>
+          isFullVertical ? (
+            <button
+              type="button"
+              onClick={toggle}
+              aria-label={activeFilterTooltip}
+              aria-expanded={open}
+              aria-pressed={hasActiveFilterOrSort}
+              className={`relative w-full h-9 px-3 rounded-xl inline-flex items-center justify-between gap-2 text-xs font-medium btn-3d transition-all ${
+                hasActiveFilterOrSort || open
+                  ? 'btn-3d-primary'
+                  : 'btn-3d-light text-ink'
+              }`}
+            >
+              <span className="inline-flex items-center gap-2 min-w-0">
+                <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">เรียงลำดับ &amp; ตัวกรอง</span>
+              </span>
+              {hasActiveFilterOrSort && (
+                <span
+                  className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold leading-none shrink-0 tabular-nums ${
+                    hasActiveFilterOrSort || open
+                      ? 'bg-white/20 text-white dark:bg-black/15 dark:text-neutral-950'
+                      : 'bg-elevated text-ink'
+                  }`}
+                >
+                  {hasActiveTypeFilter ? `${typeFilters.length}` : '1'}
+                </span>
+              )}
+            </button>
+          ) : (
+            <Tooltip
+              label={activeFilterTooltip}
+              side={popSide}
+              disabled={open || variant === 'mobile-compact'}
+            >
+              <button
+                type="button"
+                onClick={toggle}
+                aria-label={activeFilterTooltip}
+                aria-expanded={open}
+                aria-pressed={hasActiveFilterOrSort}
+                className={`relative ${iconBtnSize} rounded-xl shrink-0 flex items-center justify-center btn-3d transition-all active:scale-95 ${
+                  hasActiveFilterOrSort || open
+                    ? 'btn-3d-primary'
+                    : 'btn-3d-light text-ink'
+                }`}
+              >
+                <SlidersHorizontal className={iconSize} />
+                {hasActiveFilterOrSort && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-neutral-900 text-white dark:bg-white dark:text-neutral-950 text-[9.5px] font-bold tabular-nums leading-none flex items-center justify-center ring-[1.5px] ring-surface shadow-sm"
+                  >
+                    {(hasActiveSort ? 1 : 0) + typeFilters.length}
+                  </span>
+                )}
+              </button>
+            </Tooltip>
+          )
+        }
+      >
+        {() => (
+          <div className="space-y-3 select-none">
+            {/* Header */}
+            <div className="flex items-center justify-between gap-2">
+              <div className="inline-flex items-center gap-1.5 min-w-0">
+                <SlidersHorizontal className="w-3.5 h-3.5 text-muted shrink-0" />
+                <span className="text-xs font-display font-bold text-ink truncate">
+                  เรียงลำดับและตัวกรอง
+                </span>
+              </div>
+              {hasActiveFilterOrSort && onResetFilters && (
+                <button
+                  type="button"
+                  onClick={onResetFilters}
+                  className="text-[11px] font-semibold text-muted hover:text-ink hover:underline transition-colors shrink-0"
+                >
+                  ล้างค่า
+                </button>
+              )}
+            </div>
+
+            {/* Section 1: Sort Order */}
+            {onSortOrderChange && (
+              <div className="space-y-1.5">
+                <div className="text-[11px] font-semibold text-muted">เรียงลำดับ</div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {SORT_OPTIONS.map((opt) => {
+                    const Icon = opt.icon;
+                    const active = sortOrder === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => onSortOrderChange(opt.id)}
+                        aria-pressed={active}
+                        className={`h-8 px-2.5 rounded-xl text-xs font-medium inline-flex items-center gap-1.5 transition-all active:scale-[0.98] ${
+                          active
+                            ? 'bg-neutral-900 text-white dark:bg-white dark:text-neutral-950 font-semibold shadow-sm'
+                            : 'bg-elevated/60 text-ink/85 hover:bg-elevated border border-line/60'
+                        }`}
+                      >
+                        <Icon className="w-3.5 h-3.5 shrink-0" />
+                        <span className="truncate">{opt.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Section 2: Filter by Post Type */}
+            {onToggleTypeFilter && (
+              <>
+                <div aria-hidden="true" className="h-px bg-line/70" />
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold text-muted">
+                      ประเภทโพสต์
+                    </span>
+                    <span className="text-[10.5px] text-muted/80">
+                      {hasActiveTypeFilter
+                        ? `เลือกอยู่ ${typeFilters.length} ประเภท`
+                        : 'เลือกได้หลายประเภท'}
+                    </span>
+                  </div>
+
+                  {/* All Types Pill */}
+                  <button
+                    type="button"
+                    onClick={() => onClearTypeFilters?.()}
+                    aria-pressed={!hasActiveTypeFilter}
+                    className={`w-full h-8 px-2.5 rounded-xl text-xs font-medium flex items-center justify-between gap-2 transition-all active:scale-[0.99] ${
+                      !hasActiveTypeFilter
+                        ? 'bg-neutral-900 text-white dark:bg-white dark:text-neutral-950 font-semibold shadow-sm'
+                        : 'bg-elevated/60 text-ink/85 hover:bg-elevated border border-line/60'
+                    }`}
+                  >
+                    <span className="inline-flex items-center gap-1.5">
+                      <Check
+                        className={`w-3.5 h-3.5 shrink-0 ${
+                          !hasActiveTypeFilter ? 'opacity-100' : 'opacity-0'
+                        }`}
+                      />
+                      <span>แสดงทั้งหมด</span>
+                    </span>
+                    <span
+                      className={`text-[10.5px] tabular-nums font-semibold ${
+                        !hasActiveTypeFilter ? 'opacity-80' : 'text-muted'
+                      }`}
+                    >
+                      {totalScopePosts}
+                    </span>
+                  </button>
+
+                  {/* Individual Post Type Chips */}
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {POST_TYPE_FILTER_OPTIONS.map((opt) => {
+                      const Icon = opt.icon;
+                      const active = typeFilters.includes(opt.id);
+                      const count = typeCounts[opt.id] ?? 0;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => onToggleTypeFilter(opt.id)}
+                          aria-pressed={active}
+                          className={`h-8 px-2.5 rounded-xl text-xs font-medium flex items-center justify-between gap-1.5 transition-all active:scale-[0.98] ${
+                            active
+                              ? 'bg-neutral-900 text-white dark:bg-white dark:text-neutral-950 font-semibold shadow-sm'
+                              : count === 0
+                              ? 'bg-elevated/35 text-muted/75 hover:bg-elevated/70 hover:text-ink border border-line/50'
+                              : 'bg-elevated/60 text-ink/85 hover:bg-elevated border border-line/60'
+                          }`}
+                        >
+                          <span className="inline-flex items-center gap-1.5 min-w-0">
+                            <Icon className="w-3.5 h-3.5 shrink-0" />
+                            <span className="truncate">{opt.label}</span>
+                          </span>
+                          <span
+                            className={`text-[10.5px] tabular-nums shrink-0 ${
+                              active ? 'opacity-80 font-semibold' : 'text-muted'
+                            }`}
+                          >
+                            {count}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+        )}
+      </Popover>
+    );
+  };
+
   const renderMoreActions = (btnSizeClass: string, iconSizeClass = 'w-4 h-4') => {
     if (!onOpenDuplicateExport) return null;
     return (
@@ -639,6 +945,9 @@ export const BoardToolbar: React.FC<BoardToolbarProps> = ({
               </div>
 
               <div aria-hidden="true" className="toolbar-divider-h w-7 my-0.5 shrink-0" />
+
+              {/* Filter & Sort Button (right after View Switcher, before Chat) */}
+              {renderFilterPopover('vertical-compact')}
 
               {/* Action Icons */}
               {onToggleChat && (
@@ -895,6 +1204,8 @@ export const BoardToolbar: React.FC<BoardToolbarProps> = ({
 
             {/* Primary Actions */}
             <div className="space-y-2 pt-0.5">
+              {renderFilterPopover('vertical-expanded')}
+
               {onToggleChat && (
                 <button
                   type="button"
@@ -1177,6 +1488,9 @@ export const BoardToolbar: React.FC<BoardToolbarProps> = ({
             );
           })}
         </div>
+
+        {/* Filter & Sort Button (right after View Switcher, before Chat) */}
+        {renderFilterPopover('horizontal')}
 
         {/* Board Chat Toggle Button */}
         {onToggleChat && (
@@ -1469,6 +1783,8 @@ export const BoardToolbar: React.FC<BoardToolbarProps> = ({
 
                   <span aria-hidden="true" className="h-5 toolbar-divider-v mx-0.5 shrink-0" />
 
+                  {renderFilterPopover('horizontal-compact')}
+
                   {onToggleChat && (
                     <Tooltip
                       label={chatOpen ? 'ปิดแชทในกระดาน' : 'เปิดแชทในกระดาน (M)'}
@@ -1722,6 +2038,9 @@ export const BoardToolbar: React.FC<BoardToolbarProps> = ({
                       )}
                     </Popover>
                   )}
+
+                  {/* Filter & Sort Button (right after View Switcher, before Chat) */}
+                  {renderFilterPopover('mobile-compact')}
 
                   {/* Board Chat Button */}
                   {onToggleChat && (
