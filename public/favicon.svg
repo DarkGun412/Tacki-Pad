@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <linearGradient id="squircleBg" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#F2F2F5" />
+      <stop offset="50%" stop-color="#E2E2E6" />
+      <stop offset="100%" stop-color="#C8C8CE" />
+    </linearGradient>
+    <linearGradient id="squircleRim" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.9" />
+      <stop offset="100%" stop-color="#A8A8AE" stop-opacity="0.45" />
+    </linearGradient>
+  </defs>
+
+  <!-- Squircle Base -->
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#squircleBg)" stroke="url(#squircleRim)" stroke-width="2" />
+
+  <!-- Cat / Mascot Silhouette -->
+  <path
+    d="M 44 90
+       L 84 90
+       C 88.5 90, 92 86.5, 92 82
+       L 92 46
+       C 92 40.5, 89.5 37.5, 85 37.5
+       C 82 37.5, 78 41.5, 74.5 45.5
+       C 70.5 50, 66.8 54.5, 64 54.5
+       C 61.2 54.5, 57.5 50, 53.5 45.5
+       C 50 41.5, 46 37.5, 43 37.5
+       C 38.5 37.5, 36 40.5, 36 46
+       L 36 82
+       C 36 86.5, 39.5 90, 44 90 Z"
+    fill="#0D0D0F"
+  />
+
+  <!-- Left Smiling Eye -->
+  <path
+    d="M 43 75.5
+       C 43 71.8, 45.8 69, 49.2 69
+       C 52.6 69, 55.4 71.8, 55.4 75.5
+       C 55.4 76, 55 76.5, 54.2 76.5
+       L 44.2 76.5
+       C 43.4 76.5, 43 76, 43 75.5 Z"
+    fill="#FFFFFF"
+  />
+
+  <!-- Right Smiling Eye -->
+  <path
+    d="M 72.6 75.5
+       C 72.6 71.8, 75.4 69, 78.8 69
+       C 82.2 69, 85 71.8, 85 75.5
+       C 85 76, 84.6 76.5, 83.8 76.5
+       L 73.8 76.5
+       C 73 76.5, 72.6 76, 72.6 75.5 Z"
+    fill="#FFFFFF"
+  />
+</svg>

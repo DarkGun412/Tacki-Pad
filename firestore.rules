@@ -1,0 +1,171 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isWorkspaceOwner() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && (
+          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.memberId == 'gun'
+          || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'owner'
+        )
+      );
+    }
+
+    function getBoard(boardId) {
+      return get(/databases/$(database)/documents/boards/$(boardId)).data;
+    }
+
+    function isBoardOwner(boardId) {
+      return isWorkspaceOwner()
+        || (isSignedIn() && getBoard(boardId).ownerId == request.auth.uid);
+    }
+
+    function memberDoc(boardId) {
+      return get(/databases/$(database)/documents/boardMembers/$(boardId + '_' + request.auth.uid));
+    }
+
+    function hasMemberRole(boardId, roles) {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/boardMembers/$(boardId + '_' + request.auth.uid))
+        && memberDoc(boardId).data.role in roles;
+    }
+
+    function canReadBoard(boardData) {
+      return isWorkspaceOwner()
+        || boardData.privacy == 'public'
+        || (isSignedIn() && boardData.ownerId == request.auth.uid)
+        || (isSignedIn() && boardData.privacy == 'link' && request.auth.uid in boardData.memberIds);
+    }
+
+    function canReadBoardById(boardId) {
+      return isWorkspaceOwner() || canReadBoard(getBoard(boardId));
+    }
+
+    // 'public' boards allow signed-in users; 'link' ("เพื่อนกลุ่ม") allows owner & explicitly added group members;
+    // 'private' boards stay strictly owner-only (plus primary workspace owner "กันต์").
+    function canEditBoard(boardId) {
+      return isWorkspaceOwner()
+        || isBoardOwner(boardId)
+        || (getBoard(boardId).privacy != 'private' && hasMemberRole(boardId, ['owner', 'editor', 'poster']))
+        || (isSignedIn() && getBoard(boardId).privacy == 'public')
+        || (isSignedIn() && getBoard(boardId).privacy == 'link' && request.auth.uid in getBoard(boardId).memberIds);
+    }
+
+    // Users collection
+    match /users/{userId} {
+      allow read: if isSignedIn();
+      allow create, update: if isSignedIn() && request.auth.uid == userId;
+      allow delete: if false;
+    }
+
+    // Per-user favorites
+    match /userFavorites/{userId} {
+      allow read, write: if isSignedIn() && request.auth.uid == userId;
+    }
+
+    // Folders (strictly private, owner-only organization of boards)
+    match /folders/{folderId} {
+      allow read, update, delete: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isSignedIn() && request.resource.data.ownerId == request.auth.uid;
+    }
+
+    // Boards collection
+    match /boards/{boardId} {
+      allow read: if isWorkspaceOwner() || canReadBoard(resource.data);
+      allow create: if isSignedIn()
+        && request.resource.data.ownerId == request.auth.uid
+        && request.auth.uid in request.resource.data.memberIds;
+      allow update: if isWorkspaceOwner()
+        || isBoardOwner(boardId)
+        || (canEditBoard(boardId)
+          && request.resource.data.ownerId == resource.data.ownerId
+          && request.resource.data.privacy == resource.data.privacy
+          && request.resource.data.isTrashed == resource.data.isTrashed);
+      allow delete: if isWorkspaceOwner() || isBoardOwner(boardId);
+    }
+
+    // Posts collection
+    match /posts/{postId} {
+      allow read: if isWorkspaceOwner() || canReadBoardById(resource.data.boardId);
+      allow create: if canEditBoard(request.resource.data.boardId)
+        && request.resource.data.authorId == request.auth.uid;
+      allow update: if isWorkspaceOwner()
+        || canEditBoard(resource.data.boardId)
+        || (isSignedIn()
+          && canReadBoardById(resource.data.boardId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reactionCounts', 'commentCount', 'updatedAt']));
+      allow delete: if isWorkspaceOwner()
+        || isBoardOwner(resource.data.boardId)
+        || (isSignedIn() && resource.data.authorId == request.auth.uid);
+    }
+
+    // Comments collection
+    match /comments/{commentId} {
+      allow read: if isWorkspaceOwner() || canReadBoardById(resource.data.boardId);
+      allow create: if isSignedIn()
+        && canReadBoardById(request.resource.data.boardId)
+        && request.resource.data.userId == request.auth.uid;
+      allow update, delete: if isWorkspaceOwner()
+        || (isSignedIn()
+          && (resource.data.userId == request.auth.uid || isBoardOwner(resource.data.boardId)));
+    }
+
+    // Reactions collection (supports multi-emoji reactions)
+    match /reactions/{reactionId} {
+      allow read: if isWorkspaceOwner() || canReadBoardById(resource.data.boardId);
+      allow create, update: if isSignedIn()
+        && canReadBoardById(request.resource.data.boardId)
+        && request.resource.data.userId == request.auth.uid;
+      allow delete: if isWorkspaceOwner()
+        || (isSignedIn()
+          && (resource.data.userId == request.auth.uid || isBoardOwner(resource.data.boardId)));
+    }
+
+    // Board Members collection
+    match /boardMembers/{memberId} {
+      allow read: if isWorkspaceOwner()
+        || (isSignedIn() && (
+          resource.data.userId == request.auth.uid
+          || canReadBoardById(resource.data.boardId)
+        ));
+      allow create: if isWorkspaceOwner()
+        || isBoardOwner(request.resource.data.boardId)
+        || (isSignedIn() && request.resource.data.userId == request.auth.uid && request.resource.data.role == 'owner');
+      allow update, delete: if isWorkspaceOwner() || isBoardOwner(resource.data.boardId);
+    }
+
+    // Invitations collection
+    match /invitations/{invitationId} {
+      allow read: if isWorkspaceOwner()
+        || (isSignedIn() && (
+          resource.data.invitedEmail == request.auth.token.email
+          || isBoardOwner(resource.data.boardId)
+        ));
+      allow create: if isWorkspaceOwner() || isBoardOwner(request.resource.data.boardId);
+      allow update: if isWorkspaceOwner()
+        || (isSignedIn() && (
+          resource.data.invitedEmail == request.auth.token.email
+          || isBoardOwner(resource.data.boardId)
+        ));
+      allow delete: if isWorkspaceOwner() || isBoardOwner(resource.data.boardId);
+    }
+
+    // Workspace single invite link config
+    match /workspaceConfig/{docId} {
+      allow read: if true;
+      allow write: if isSignedIn();
+    }
+
+    // Notifications collection
+    match /notifications/{notificationId} {
+      allow read, update, delete: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn();
+    }
+  }
+}
