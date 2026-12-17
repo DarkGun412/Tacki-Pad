@@ -115,34 +115,80 @@
 
 ## English
 
-**TackiPad** is a real-time collaborative digital board platform built with a monochrome 3D studio aesthetic. Organize ideas across five interactive views, collaborate live with board chat and sound notifications, and install it as a standalone Progressive Web App on mobile and desktop.
+**TackiPad** is a real-time collaborative digital board platform designed with a clean monochrome 3D studio aesthetic. Organize notes and ideas, share code snippets, images, videos, and files, collaborate on a live vector whiteboard and board chat, and install it on mobile or desktop as a Progressive Web App (PWA).
 
 ### Key Features
 
-- **5 Interactive Board Views** — Masonry wall, drag-and-drop Kanban Columns, real-time synced Vector Whiteboard (pen, highlighter, shapes, text, pan/zoom, PNG export), Signpost Timeline/Roadmap, and Monthly Calendar.
-- **Multi-Draft Composer & Rich Content** — Up to 5 simultaneous drafts, rich-text formatting, syntax-highlighted code blocks with wheel & pinch-to-zoom, images, videos, links, and file attachments.
-- **Real-Time Collaboration & Chat** — Live presence indicators, draggable board chat drawer with `@mentions`, replies, emoji reactions, post references, and Web Audio notification sounds.
-- **Granular Permissions & Board Controls** — Private, group, or public boards with `Owner`, `Editor`, `Poster`, and `Viewer` roles, per-board comment & reaction toggles, one-time invite links, and Markdown/PDF export.
-- **Adaptive UI & PWA** — 4-edge draggable toolbar on desktop/tablet, collapsible mobile toolbar with swipe gestures, Light/Dark themes, custom board backgrounds, and full standalone PWA support.
+#### 5 Interactive Board Views
+- **Masonry** — Automatically arranges note cards, code snippets, images, videos, links, and files into a responsive multi-column wall.
+- **Kanban Columns** — Freely drag and drop cards across columns and reorder columns inline.
+- **Collaborative Whiteboard** — Real-time synced vector canvas with pen, highlighter, lines, arrows, shapes, text, eraser, custom color picker, zoom/pan, undo/redo, and PNG export.
+- **Timeline / Roadmap** — Plan project milestones with progress statuses and drag notes directly into each stage.
+- **Calendar** — Monthly schedule and notes grid supporting multi-day spans and a daily agenda modal.
+
+#### Rich Content & Collaboration
+- **Multi-Draft Composer** — Open up to 5 simultaneous post drafts with minimized bottom tabs, rich-text formatting, and syntax-highlighted code blocks (zoom code with `Ctrl + Scroll` on desktop or pinch-to-zoom on mobile).
+- **Real-Time Board Chat** — Draggable floating chat drawer with live typing indicators, `@mentions`, replies, emoji reactions, image attachments, post references, and real-time Web Audio notification sounds.
+- **Granular Permissions & Sharing** — Supports Private, Group, and Public boards with role-based permissions (`Owner`, `Editor`, `Poster`, `Viewer`), per-board toggles for comments and emoji reactions, and one-time invite links.
+- **Duplicate & Export** — Clone board structures or full content for reuse, and export clean summaries to Markdown or printable PDF.
+
+#### Adaptive Interface & PWA
+- **4-Edge Dockable Toolbar** — Drag the floating glass toolbar to the top, bottom, left, or right edge on desktop and tablet, with smooth collapse/expand modes across desktop, tablet, and mobile (including vertical swipe gestures).
+- **Custom Board Themes** — Customize color tints, patterns, or upload custom photo backgrounds, and switch seamlessly between Light and Dark themes.
+- **Progressive Web App (PWA)** — Install directly to the home screen on Android and iOS to launch in standalone app mode.
 
 ### Tech Stack
-
 - **Frontend:** React 19, TypeScript, React Router v7, Tailwind CSS, Lucide Icons
 - **Build & Hosting:** Vite 6, Vercel
-- **Backend & Real-Time Sync:** Firebase Authentication, Cloud Firestore
-- **Media Storage:** Cloudinary (with client-side WebP optimization)
+- **Backend & Real-Time:** Firebase Authentication, Cloud Firestore (with Security Rules)
+- **Media Storage:** Cloudinary (with automatic client-side image compression and resizing)
+
+### Project Structure
+
+```text
+├── public/                 # PWA files (manifest, Service Worker, favicon & app icons)
+├── src/
+│   ├── components/
+│   │   ├── board/          # Board toolbar, post cards, detail modal, chat & layouts/
+│   │   ├── dashboard/      # Workspace dashboard, storage stats, settings & feedback
+│   │   ├── layout/         # App shell, navigation rail, sidebar, notifications & profile
+│   │   ├── legal/          # Terms of use & privacy consent views
+│   │   └── ui/             # Reusable monochrome 3D UI primitives
+│   ├── config/             # Theme presets, board backgrounds, Firebase & member env loader
+│   ├── contexts/           # Context providers for Auth, Theme, Accessibility, Toast & Workspace
+│   ├── hooks/              # Custom hooks for boards, real-time presence & media queries
+│   ├── pages/              # Main pages (Dashboard, BoardWorkspace, Auth, Join, Terms)
+│   ├── services/           # Services for Firestore, Cloudinary, Chat, Friends & Auth
+│   └── utils/              # Notification sounds, board export, code highlight & text helpers
+├── firestore.rules         # Cloud Firestore security rules
+├── storage.rules           # Firebase Storage security rules
+└── vercel.json             # SPA rewrites & PWA cache headers
+```
 
 ### Getting Started
 
-```bash
-git clone https://github.com/DarkGun412/Tacki-Pad.git
-cd Tacki-Pad
-npm install
-cp .env.example .env.local
-npm run dev
-```
+1. **Clone the repository and install dependencies**
+   ```bash
+   git clone https://github.com/DarkGun412/Tacki-Pad.git
+   cd Tacki-Pad
+   npm install
+   ```
 
-See [`.env.example`](./.env.example) for required `VITE_*` configuration keys.
+2. **Configure environment variables**
+   Copy `.env.example` to `.env.local` and fill in your Firebase (and optional Cloudinary) credentials:
+   ```bash
+   cp .env.example .env.local
+   ```
+
+3. **Run the development server**
+   ```bash
+   npm run dev
+   ```
+
+4. **Build for production**
+   ```bash
+   npm run build
+   ```
 
 ---
 
