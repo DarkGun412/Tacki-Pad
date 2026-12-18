@@ -178,6 +178,80 @@ function writeSavedUserBoardView(
   }
 }
 
+const VALID_POST_SORT_ORDERS: ReadonlySet<BoardPostSortOrder> = new Set([
+  'default',
+  'newest',
+  'oldest',
+  'title',
+]);
+
+const VALID_POST_TYPE_FILTERS: ReadonlySet<BoardPostTypeFilter> = new Set([
+  'text',
+  'link',
+  'code',
+  'image',
+  'video',
+  'file',
+]);
+
+interface SavedUserBoardFilter {
+  sort: BoardPostSortOrder;
+  types: BoardPostTypeFilter[];
+}
+
+function getUserBoardFilterKey(userId: string | undefined, boardId: string): string {
+  return `tackipad_board_filter_${userId || 'guest'}_${boardId}`;
+}
+
+function readSavedUserBoardFilter(
+  userId: string | undefined,
+  boardId: string
+): SavedUserBoardFilter {
+  if (!boardId) return { sort: 'default', types: [] };
+  try {
+    const raw = localStorage.getItem(getUserBoardFilterKey(userId, boardId));
+    if (!raw) return { sort: 'default', types: [] };
+    const parsed = JSON.parse(raw) as { sort?: unknown; types?: unknown };
+    const sort: BoardPostSortOrder =
+      typeof parsed.sort === 'string' &&
+      VALID_POST_SORT_ORDERS.has(parsed.sort as BoardPostSortOrder)
+        ? (parsed.sort as BoardPostSortOrder)
+        : 'default';
+    const types: BoardPostTypeFilter[] = Array.isArray(parsed.types)
+      ? Array.from(
+          new Set(
+            parsed.types.filter(
+              (t): t is BoardPostTypeFilter =>
+                typeof t === 'string' &&
+                VALID_POST_TYPE_FILTERS.has(t as BoardPostTypeFilter)
+            )
+          )
+        )
+      : [];
+    return { sort, types };
+  } catch {
+    return { sort: 'default', types: [] };
+  }
+}
+
+function writeSavedUserBoardFilter(
+  userId: string | undefined,
+  boardId: string,
+  filter: SavedUserBoardFilter
+): void {
+  if (!boardId) return;
+  try {
+    const key = getUserBoardFilterKey(userId, boardId);
+    if (filter.sort === 'default' && filter.types.length === 0) {
+      localStorage.removeItem(key);
+    } else {
+      localStorage.setItem(key, JSON.stringify(filter));
+    }
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
 const VALID_TOOLBAR_POSITIONS: ReadonlySet<ToolbarPosition> = new Set([
   'top',
   'bottom',
@@ -337,8 +411,12 @@ export const BoardWorkspacePage: React.FC = () => {
   const allowReactions = board ? board.allowReactions !== false : true;
 
   const [postSearch, setPostSearch] = useState('');
-  const [postSort, setPostSort] = useState<BoardPostSortOrder>('default');
-  const [postTypeFilters, setPostTypeFilters] = useState<BoardPostTypeFilter[]>([]);
+  const [postSort, setPostSort] = useState<BoardPostSortOrder>(() =>
+    readSavedUserBoardFilter(profile?.uid, boardId || '').sort
+  );
+  const [postTypeFilters, setPostTypeFilters] = useState<BoardPostTypeFilter[]>(() =>
+    readSavedUserBoardFilter(profile?.uid, boardId || '').types
+  );
   const [drafts, setDrafts] = useState<PostDraft[]>([]);
   const draftsRef = useRef<PostDraft[]>(drafts);
   draftsRef.current = drafts;
@@ -594,14 +672,19 @@ export const BoardWorkspacePage: React.FC = () => {
   // All 5 views (including Whiteboard) work cleanly across desktop, tablet, and mobile
   const activeView: BoardLayout = view;
 
-  // Load each user's own saved personal view for this board (independent from other board members)
+  // Load each user's own saved personal view and filter/sort for this board (strictly independent per user & per board)
   useEffect(() => {
     if (!boardId) {
       setLocalView(null);
+      setPostSort('default');
+      setPostTypeFilters([]);
       return;
     }
     const saved = readSavedUserBoardView(profile?.uid, boardId);
     setLocalView(saved ? { boardId, layout: saved } : null);
+    const savedFilter = readSavedUserBoardFilter(profile?.uid, boardId);
+    setPostSort(savedFilter.sort);
+    setPostTypeFilters(savedFilter.types);
   }, [boardId, profile?.uid]);
 
   // Clear drafts, reset chat & arm entry loader whenever navigating to a different board
@@ -614,8 +697,6 @@ export const BoardWorkspacePage: React.FC = () => {
     draftCounterRef.current = 0;
     setChatOpen(false);
     setChatMessages([]);
-    setPostSort('default');
-    setPostTypeFilters([]);
     if (!boardId) {
       setLastReadChatAt(0);
       return;
@@ -1014,20 +1095,57 @@ export const BoardWorkspacePage: React.FC = () => {
     return counts;
   }, [scopePosts]);
 
-  const handleToggleTypeFilter = useCallback((type: BoardPostTypeFilter) => {
-    setPostTypeFilters((prev) =>
-      prev.includes(type) ? prev.filter((item) => item !== type) : [...prev, type]
-    );
-  }, []);
+  const handleSortOrderChange = useCallback(
+    (nextSort: BoardPostSortOrder) => {
+      setPostSort(nextSort);
+      if (boardId) {
+        writeSavedUserBoardFilter(profile?.uid, boardId, {
+          sort: nextSort,
+          types: postTypeFilters,
+        });
+      }
+    },
+    [boardId, profile?.uid, postTypeFilters]
+  );
+
+  const handleToggleTypeFilter = useCallback(
+    (type: BoardPostTypeFilter) => {
+      setPostTypeFilters((prev) => {
+        const nextTypes = prev.includes(type)
+          ? prev.filter((item) => item !== type)
+          : [...prev, type];
+        if (boardId) {
+          writeSavedUserBoardFilter(profile?.uid, boardId, {
+            sort: postSort,
+            types: nextTypes,
+          });
+        }
+        return nextTypes;
+      });
+    },
+    [boardId, profile?.uid, postSort]
+  );
 
   const handleClearTypeFilters = useCallback(() => {
     setPostTypeFilters([]);
-  }, []);
+    if (boardId) {
+      writeSavedUserBoardFilter(profile?.uid, boardId, {
+        sort: postSort,
+        types: [],
+      });
+    }
+  }, [boardId, profile?.uid, postSort]);
 
   const handleResetFilters = useCallback(() => {
     setPostSort('default');
     setPostTypeFilters([]);
-  }, []);
+    if (boardId) {
+      writeSavedUserBoardFilter(profile?.uid, boardId, {
+        sort: 'default',
+        types: [],
+      });
+    }
+  }, [boardId, profile?.uid]);
 
   const filteredPosts = useMemo(() => {
     let list = scopePosts;
@@ -1768,7 +1886,7 @@ export const BoardWorkspacePage: React.FC = () => {
           search={postSearch}
           onSearch={setPostSearch}
           sortOrder={postSort}
-          onSortOrderChange={setPostSort}
+          onSortOrderChange={handleSortOrderChange}
           typeFilters={postTypeFilters}
           onToggleTypeFilter={handleToggleTypeFilter}
           onClearTypeFilters={handleClearTypeFilters}

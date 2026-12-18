@@ -687,6 +687,10 @@ export const BoardToolbar: React.FC<BoardToolbarProps> = ({
                 </div>
               </>
             )}
+
+            <p className="text-[10.5px] text-muted/80 pt-1 border-t border-line/60 text-center">
+              แสดงผลเฉพาะหน้าจอของคุณ ไม่มีผลกับสมาชิกคนอื่น
+            </p>
           </div>
         )}
       </Popover>
